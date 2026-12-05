@@ -1,68 +1,42 @@
-# FLauncher (fork)
-#### This is a fork of the GitLab repository at: https://gitlab.com/flauncher/flauncher.
+# FLauncher RU
 
-FLauncher is an open-source alternative launcher for Android TV, built with [Flutter](https://flutter.dev).
+Полностью переведённый на русский язык [FLauncher](https://github.com/osrosal/flauncher) — открытый альтернативный лаунчер для Android TV на [Flutter](https://flutter.dev).
 
-## Download
-Get the latest build from the [releases](https://github.com/osrosal/flauncher/releases) page, you can look for older builds on the [actions](https://github.com/CocoCR300/flauncher/actions) tab, where they are uploaded as artifacts.
+| Главный экран | Настройки |
+|--|--|
+| ![](docs/screenshot-home.png) | ![](docs/screenshot-settings.png) |
 
-## Features
-For a list of the changes introduced by this fork from the original, see the [CHANGELOG](CHANGELOG.md) file.
+## Чем отличается от оригинала
 
-- [x] No ads
-- [x] Customizable categories
-- [x] Manually reorder apps within categories
-- [x] Wallpaper support
-- [x] Open "Android Settings"
-- [x] Open "App info"
-- [x] Uninstall app
-- [x] Clock
-- [x] Switch between row and grid for categories
-- [x] Support for non-TV (sideloaded) apps
-- [x] Navigation sound feedback
-- [ ] Force stop app
+- **Русский интерфейс** — переведены все 68 строк: настройки, разделы, обои, диалоги. Язык выбирается автоматически по локали системы (русский по умолчанию, английский и испанский тоже работают).
+- База — форк [osrosal/flauncher](https://github.com/osrosal/flauncher) (тег v2025.07.001), оригинал — [gitlab.com/flauncher/flauncher](https://gitlab.com/flauncher/flauncher) от Étienne Fesser. Все их возможности сохранены: без рекламы, категории, свои обои, сортировка приложений, поддержка не-ТВ приложений, звук навигации.
 
-## Screenshots
-|  |  |  |
-|--|--|--|
-| ![](screenshots/Screenshot_1624378896.png) | ![](screenshots/Screenshot_1624378921.png) | ![](screenshots/Screenshot_1624378938.png) |
+## Установка
 
-## Set FLauncher as default launcher
+1. Скачайте APK со страницы [Releases](https://github.com/cool3401/flauncher-ru/releases):
+   - `app-armeabi-v7a-release.apk` — для большинства ТВ на старых 32-битных чипах (MediaTek и т.п.);
+   - `app-arm64-v8a-release.apk` — для современных 64-битных устройств;
+   - `app-release.apk` — универсальный (все архитектуры).
+2. Установите: `adb install app-armeabi-v7a-release.apk` или откройте файл менеджером на устройстве.
+3. Системный лаунчер при первом запуске предложит выбрать домашний экран — выберите FLauncher.
 
-### Method 1: remap the Home button
-This is the "safer" and easiest way. Use [Button Mapper](https://play.google.com/store/apps/details?id=flar2.homebutton) to remap the Home button of the remote to launch FLauncher.
+**Важно про обновления**: сборки подписаны собственным ключом и не встанут поверх оригинального FLauncher или других форков — сначала удалите прежнюю версию. Настройки лаунчера (обои, разделы) при этом сбросятся.
 
-### Method 2: disable the default launcher
-**:warning: Disclaimer :warning:**
+## Сборка из исходников
 
-**You are doing this at your own risk, and you'll be responsible in any case of malfunction on your device.**
-
-The following commands have been tested on Chromecast with Google TV only. This may be different on other devices.
-
-Once the default launcher is disabled, press the Home button on the remote, and you'll be prompted by the system to choose which app to set as default.
-
-#### Disable default launcher
-```shell
-# Disable com.google.android.apps.tv.launcherx which is the default launcher on CCwGTV
-$ adb shell pm disable-user --user 0 com.google.android.apps.tv.launcherx
-# com.google.android.tungsten.setupwraith will then be used as a 'fallback' and will automatically
-# re-enable the default launcher, so disable it as well
-$ adb shell pm disable-user --user 0 com.google.android.tungsten.setupwraith
+```bash
+git clone https://github.com/cool3401/flauncher-ru.git
+cd flauncher-ru
+flutter pub get
+flutter build apk --release
 ```
 
-#### Re-enable default launcher
-```shell
-$ adb shell pm enable com.google.android.apps.tv.launcherx
-$ adb shell pm enable com.google.android.tungsten.setupwraith
-```
+Требуется Flutter **3.24.5** (зафиксирован в `pubspec.yaml`) и JDK 17. Свои сборки подписывайте своим ключом — см. переменные `FLAUNCHER_*` в `android/app/build.gradle`.
 
-#### Known issues
-On Chromecast with Google TV (maybe others), the "YouTube" remote button will stop working if the default launcher is disabled. As a workaround, you can use [Button Mapper](https://play.google.com/store/apps/details?id=flar2.homebutton) to remap it correctly.
+## Добавление перевода
 
-## Wallpaper
-Because Android's `WallpaperManager` is not available on some Android TV devices, FLauncher implements its own wallpaper management method.
+Языки лежат в `lib/l10n/`: `app_en.arb` (шаблон), `app_es.arb`, `app_ru.arb`. Чтобы добавить свой язык — скопируйте шаблон в `app_<код>.arb`, переведите значения, пересоберите. Список поддерживаемых локалей генерируется автоматически.
 
-Please note that changing wallpaper requires a file explorer to be installed on the device in order to pick a file.
+## Лицензия
 
-## Support the original author: [etienn01](https://github.com/etienn01)
-<a href="https://www.buymeacoffee.com/etienn01" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" width="200"></a>
+**GPL-3.0** — унаследована от оригинала, форк обязан оставаться открытым. Оригинальный FLauncher: © Étienne Fesser, логотип — Katie (@fureturoe), дизайн — @FXCostanzo. Русская локализация и сборки этого репозитория — свободны на тех же условиях.
