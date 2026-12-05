@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 /// Anonymous launch counter for FLauncher RU.
@@ -17,9 +18,14 @@ Future<void> countLaunch() async {
     client = HttpClient();
     client.connectionTimeout = const Duration(seconds: 10);
     final request = await client.getUrl(Uri.parse(kLaunchCounterUrl));
-    await request.close().timeout(const Duration(seconds: 10));
-  } catch (_) {
+    final response = await request.close().timeout(const Duration(seconds: 10));
+    await response.drain();
+    // ignore: avoid_print
+    print('launchCounter: ${response.statusCode}');
+  } catch (e) {
     // Stats must never break or slow down the launcher.
+    // ignore: avoid_print
+    print('launchCounter: failed: $e');
   } finally {
     client?.close();
   }
