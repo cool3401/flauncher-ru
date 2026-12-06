@@ -27,6 +27,68 @@ import '../models/app.dart';
 import '../models/category.dart';
 import '../providers/settings_service.dart';
 import 'category_container_common.dart';
+import 'iptv_screen.dart';
+import 'package:flutter_gen/gen_l10n/app_localizations.dart';
+
+/// Виртуальная карточка «ТВ Каналы» в сетке приложений.
+/// Тёмная непрозрачная — читается на любом фоне.
+/// Фокус держит сам InkWell (autofocus + onFocusChange): внешний Focus
+/// перехватывал первичный фокус, и клавиша ОК на пульте не активировала
+/// карточку.
+class TvChannelsCard extends StatefulWidget {
+  final bool autofocus;
+
+  const TvChannelsCard({super.key, required this.autofocus});
+
+  @override
+  State<TvChannelsCard> createState() => _TvChannelsCardState();
+}
+
+class _TvChannelsCardState extends State<TvChannelsCard> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context)!;
+    return InkWell(
+      autofocus: widget.autofocus,
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const IptvScreen()),
+      ),
+      // Дизайн-гейт: выбор показывается только рамкой, цвет не меняется.
+      focusColor: Colors.transparent,
+      hoverColor: Colors.transparent,
+      onFocusChange: (f) => setState(() => _focused = f),
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.black.withOpacity(0.62),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: _focused ? Colors.white : Colors.white24,
+            width: _focused ? 2.5 : 1,
+          ),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.live_tv, color: Color(0xFF7FC4FF), size: 44),
+            const SizedBox(height: 10),
+            Text(loc.tvChannels,
+                style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold)),
+            const SizedBox(height: 4),
+            Text(loc.freeIptv,
+                style: TextStyle(
+                    color: Colors.white.withOpacity(0.65), fontSize: 12)),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 class AppsGrid extends StatelessWidget
 {
@@ -52,16 +114,22 @@ class AppsGrid extends StatelessWidget
         gridDelegate: _buildSliverGridDelegate(),
         padding: EdgeInsets.all(16),
         childrenDelegate: SliverChildBuilderDelegate(
-          childCount: applications.length,
+          childCount: applications.length + 1,
           findChildIndexCallback: _findChildIndex,
-          (context, index) => AppCard(
-              key: Key(applications[index].packageName),
-              category: category,
-              application: applications[index],
-              autofocus: index == 0,
-              onMove: (direction) => _onMove(context, direction, index),
-              onMoveEnd: () => _saveOrder(context)
-          )
+          (context, index) {
+            if (index == 0) {
+              return TvChannelsCard(autofocus: true);
+            }
+            final appIndex = index - 1;
+            return AppCard(
+                key: Key(applications[appIndex].packageName),
+                category: category,
+                application: applications[appIndex],
+                autofocus: false,
+                onMove: (direction) => _onMove(context, direction, appIndex),
+                onMoveEnd: () => _saveOrder(context)
+            );
+          }
         )
       );
     }

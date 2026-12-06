@@ -27,6 +27,7 @@ import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 
 import 'flauncher.dart';
+import 'splash_gate.dart';
 
 class FLauncherApp extends StatelessWidget
 {
@@ -74,7 +75,7 @@ class FLauncherApp extends StatelessWidget
         GlobalWidgetsLocalizations.delegate
       ],
       supportedLocales: AppLocalizations.supportedLocales,
-      title: 'FLauncher',
+      title: 'Дома TV',
       theme: ThemeData(
         useMaterial3: true,
         brightness: Brightness.dark,
@@ -96,7 +97,8 @@ class FLauncherApp extends StatelessWidget
           selectionHandleColor: _swatch[200],
         ),
       ),
-      home: Builder(
+      home: SplashGate(
+        child: Builder(
         builder: (context) => PopScope(
           canPop: false,
           child: FLauncher(),
@@ -105,6 +107,7 @@ class FLauncherApp extends StatelessWidget
             launcherState.handleBackNavigation(context);
           }
         )
+      ),
       ),
     );
   }

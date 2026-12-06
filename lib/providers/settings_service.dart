@@ -26,6 +26,10 @@ const _appHighlightAnimationEnabledKey = "app_highlight_animation_enabled";
 const _appKeyClickEnabledKey = "app_key_click_enabled";
 const _autoHideAppBar = "auto_hide_app_bar";
 const _gradientUuidKey = "gradient_uuid";
+const _darkWallpaperModeKey = "dark_wallpaper_mode";
+const _wallpaperRotIndexKey = "wallpaper_rot_index";
+const _wallpaperRotBucketKey = "wallpaper_rot_bucket";
+const _wallpaperRotBootKey = "wallpaper_rot_boot";
 const _backButtonAction = "back_button_action";
 const _dateFormat = "date_format";
 const _showCategoryTitles = "show_category_titles";
@@ -52,6 +56,18 @@ class SettingsService extends ChangeNotifier {
   bool get showTimeInStatusBar => _sharedPreferences.getBool(_showTimeInStatusBar) ?? true;
 
   String? get gradientUuid => _sharedPreferences.getString(_gradientUuidKey);
+
+  /// Встроенные тёмные обои. null = выключено (градиент), -1 = карусель
+  /// (меняется при загрузке ТВ и каждые 6 часов), 0..N = фиксированная
+  /// картинка из набора. По умолчанию карусель: тёмный качественный фон
+  /// сразу после установки, без ручной настройки.
+  int? get darkWallpaperMode => _sharedPreferences.getInt(_darkWallpaperModeKey) ?? -1;
+
+  int get wallpaperRotIndex => _sharedPreferences.getInt(_wallpaperRotIndexKey) ?? 0;
+
+  int? get wallpaperRotBucket => _sharedPreferences.getInt(_wallpaperRotBucketKey);
+
+  int? get wallpaperRotBoot => _sharedPreferences.getInt(_wallpaperRotBootKey);
 
   String get backButtonAction => _sharedPreferences.getString(_backButtonAction) ?? BACK_BUTTON_ACTION_NOTHING;
 
@@ -83,6 +99,27 @@ class SettingsService extends ChangeNotifier {
   Future<void> setGradientUuid(String value) async {
     await _sharedPreferences.setString(_gradientUuidKey, value);
     notifyListeners();
+  }
+
+  Future<void> setDarkWallpaperMode(int? value) async {
+    if (value == null) {
+      await _sharedPreferences.remove(_darkWallpaperModeKey);
+    } else {
+      await _sharedPreferences.setInt(_darkWallpaperModeKey, value);
+    }
+    notifyListeners();
+  }
+
+  Future<void> setWallpaperRotIndex(int value) async {
+    await _sharedPreferences.setInt(_wallpaperRotIndexKey, value);
+  }
+
+  Future<void> setWallpaperRotBucket(int value) async {
+    await _sharedPreferences.setInt(_wallpaperRotBucketKey, value);
+  }
+
+  Future<void> setWallpaperRotBoot(int value) async {
+    await _sharedPreferences.setInt(_wallpaperRotBootKey, value);
   }
 
   Future<void> setBackButtonAction(String value) async {

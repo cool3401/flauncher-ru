@@ -1,0 +1,19 @@
+version: "3.8"
+
+# Дома TV — зеркало для клиентов: IPTV-плейлист + актуальные APK.
+# Клиентское приложение ходит ТОЛЬКО сюда, GitHub не нужен.
+# Раз в час скрипт обновляет: ru.m3u (iptv-org) и latest APK SmartTube/v2rayNG.
+services:
+  domatv-mirror:
+    image: nginx:alpine
+    container_name: domatv-mirror
+    restart: unless-stopped
+    ports:
+      - "8088:80"
+    volumes:
+      - ./data:/usr/share/nginx/html:ro
+      - ./nginx-default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./update.sh:/etc/periodic/hourly/update.sh:ro
+      - update-workdir:/var/cache
+volumes:
+  update-workdir:

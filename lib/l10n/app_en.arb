@@ -1,5 +1,5 @@
 {
-    "aboutFlauncher": "About FLauncher",
+    "aboutFlauncher": "About Doma TV",
     "addCategory": "Add category",
     "addSection": "Add section",
     "alphabetical": "Alphabetical",
@@ -66,7 +66,9 @@
     "removeFrom": "Remove from {name}",
     "@removeFrom": {
         "placeholders": {
-            "name": { "type": "String" }
+            "name": {
+                "type": "String"
+            }
         }
     },
     "renameCategory": "Rename category",
@@ -82,7 +84,7 @@
     "showCategoryTitles": "Show category titles",
     "sort": "Sort",
     "systemSettings": "System settings",
-    "textAboutDialog": "FLauncher is an open-source alternative launcher for Android TV.\nSource code available at {repoUrl}.\n\nLogo by Katie (@fureturoe), design by @FXCostanzo.",
+    "textAboutDialog": "Doma TV is an open-source launcher for Android TV, based on FLauncher (GPL-3.0).\nSource code: {repoUrl}.\n\nLogo by Katie (@fureturoe), design by @FXCostanzo.",
     "@textAboutDialog": {
         "placeholders": {
             "repoUrl": {
@@ -99,5 +101,22 @@
     "typeInTheHourFormat": "Type in the hour format",
     "uninstall": "Uninstall",
     "wallpaper": "Wallpaper",
-    "withEllipsisAddTo": "Add to..."
+    "withEllipsisAddTo": "Add to...",
+    "tvChannels": "TV Channels",
+    "freeIptv": "Free IPTV",
+    "searchChannel": "Search channel…",
+    "channelsNotFound": "No channels found",
+    "refreshList": "Refresh list",
+    "allChannels": "All",
+    "ads": "Ads",
+    "switchChannelsHint": "< > — switch channels",
+    "streamUnavailable": "Stream unavailable",
+    "weather": "Weather",
+    "proScreen": "Domа TV Pro",
+    "proComing": "Subscription coming soon",
+    "proIncludes": "Pro includes:",
+    "proFeatureAllChannels": "All IPTV channels (hundreds)",
+    "proFeatureEpg": "TV guide (EPG)",
+    "proFeatureSlideshow": "Wallpaper slideshow",
+    "proFeatureNoAds": "No ads, ever"
 }

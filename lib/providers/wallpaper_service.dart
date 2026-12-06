@@ -30,11 +30,30 @@ class WallpaperService extends ChangeNotifier {
   final FLauncherChannel _fLauncherChannel;
   final SettingsService _settingsService;
 
+  /// Встроенный набор тёмных обоев (assets/wallpapers). Карусель меняет
+  /// картинку при загрузке ТВ и каждые 6 часов; включена по умолчанию.
+  static const darkPack = [
+    'assets/wallpapers/dark_1_deep_ocean.jpg',
+    'assets/wallpapers/dark_2_aurora.jpg',
+    'assets/wallpapers/dark_3_graphite.jpg',
+    'assets/wallpapers/dark_4_plum_noir.jpg',
+    'assets/wallpapers/dark_5_ember.jpg',
+    'assets/wallpapers/dark_6_mountains.jpg',
+  ];
+
+  /// Значение darkWallpaperMode для карусели (минус один = «все по кругу»).
+  static const carouselMode = -1;
+
+  static const _carouselPeriodHours = 6;
+
   late File _wallpaperFile;
 
   ImageProvider? _wallpaper;
 
   ImageProvider?  get wallpaper     => _wallpaper;
+
+  /// null = выключено (градиент), carouselMode = карусель, 0..N = фиксированная.
+  int? get darkMode => _settingsService.darkWallpaperMode;
 
   FLauncherGradient get gradient => FLauncherGradients.all.firstWhere(
         (gradient) => gradient.uuid == _settingsService.gradientUuid,
@@ -53,7 +72,53 @@ class WallpaperService extends ChangeNotifier {
     if (await _wallpaperFile.exists()) {
       _wallpaper = FileImage(_wallpaperFile);
       notifyListeners();
+    } else {
+      await _applyDarkMode();
     }
+  }
+
+  Future<void> _applyDarkMode() async {
+    final mode = darkMode;
+    if (mode == null) {
+      _wallpaper = null;
+    } else if (mode == carouselMode) {
+      _wallpaper = AssetImage(darkPack[await _rotatedIndex()]);
+    } else {
+      _wallpaper = AssetImage(darkPack[mode.clamp(0, darkPack.length - 1)]);
+    }
+    notifyListeners();
+  }
+
+  /// Выбор картинки карусели: следующая при новой загрузке ТВ или новом
+  /// 6-часовом интервале, иначе — та же, что была.
+  Future<int> _rotatedIndex() async {
+    final bucket = DateTime.now().millisecondsSinceEpoch
+        ~/ Duration.millisecondsPerHour ~/ _carouselPeriodHours;
+    int? boot;
+    try {
+      boot = await _fLauncherChannel.getBootCount();
+    } catch (_) {}
+    final storedBucket = _settingsService.wallpaperRotBucket;
+    final storedBoot = _settingsService.wallpaperRotBoot;
+    var index = _settingsService.wallpaperRotIndex;
+    if (storedBucket != bucket || (boot != null && boot != storedBoot)) {
+      index = (index + 1) % darkPack.length;
+      await _settingsService.setWallpaperRotIndex(index);
+    }
+    await _settingsService.setWallpaperRotBucket(bucket);
+    if (boot != null) {
+      await _settingsService.setWallpaperRotBoot(boot);
+    }
+    return index;
+  }
+
+  /// Задать режим тёмных обоев: карусель, фиксированная или выключить.
+  Future<void> setDarkMode(int? mode) async {
+    if (mode != null && await _wallpaperFile.exists()) {
+      await _wallpaperFile.delete();
+    }
+    await _settingsService.setDarkWallpaperMode(mode);
+    await _applyDarkMode();
   }
 
   Future<void> pickWallpaper() async {
@@ -67,6 +132,8 @@ class WallpaperService extends ChangeNotifier {
       Uint8List bytes = await pickedFile.readAsBytes();
       await _wallpaperFile.writeAsBytes(bytes);
 
+      // Своя картинка перекрывает тёмные обои: выключаем режим.
+      await _settingsService.setDarkWallpaperMode(null);
       _wallpaper = MemoryImage(bytes);
       notifyListeners();
     }
@@ -77,7 +144,9 @@ class WallpaperService extends ChangeNotifier {
       await _wallpaperFile.delete();
     }
 
-    _settingsService.setGradientUuid(fLauncherGradient.uuid);
+    await _settingsService.setGradientUuid(fLauncherGradient.uuid);
+    await _settingsService.setDarkWallpaperMode(null);
+    _wallpaper = null;
     notifyListeners();
   }
 }

@@ -18,12 +18,14 @@
 
 import 'dart:async';
 import 'dart:collection';
+import 'dart:io';
 import 'package:collection/collection.dart' as collection;
 
 import 'package:drift/drift.dart';
 import 'package:flauncher/database.dart';
 import 'package:flauncher/flauncher_channel.dart';
 import 'package:flutter/foundation.dart' hide Category;
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:tuple/tuple.dart';
 
 import '../models/app.dart';
@@ -35,6 +37,9 @@ class AppsService extends ChangeNotifier
   final FLauncherDatabase _database;
 
   bool _initialized = false;
+
+  /// Пакет самого лаунчера — не показываем его карточку в сетке приложений.
+  String? _ownPackageName;
 
   List<LauncherSection> _launcherSections = List.empty(growable: true);
   Map<String, App> _applications = Map();
@@ -54,10 +59,15 @@ class AppsService extends ChangeNotifier
   }
 
   Future<void> _init() async {
+    try {
+      final packageInfo = await PackageInfo.fromPlatform();
+      _ownPackageName = packageInfo.packageName;
+    } catch (_) {}
     await _refreshState(shouldNotifyListeners: false);
     if (_database.wasCreated) {
       await _initDefaultCategories();
     }
+    await _localizeDefaultCategories();
 
     _fLauncherChannel.addAppsChangedListener((event) async {
       switch (event["action"]) {
@@ -143,6 +153,20 @@ class AppsService extends ChangeNotifier
     });
   }
 
+  /// Одноразовая миграция: дефолтные категории создавались с английскими
+  /// именами; при русской локали переименовываем.
+  Future<void> _localizeDefaultCategories() async {
+    if (Platform.localeName.toLowerCase().startsWith('ru')) {
+      const renames = {'TV Applications': 'Приложения', 'Non-TV Applications': 'Другие приложения'};
+      for (final category in _categoriesById.values) {
+        final newName = renames[category.name];
+        if (newName != null) {
+          await renameCategory(category, newName);
+        }
+      }
+    }
+  }
+
   Future<void> _refreshState({bool shouldNotifyListeners = true}) async {
     Future<List<App>> appsFromDatabaseFuture = _database.getApplications();
     Future<List<AppCategory>> appsCategoriesFuture = _database.getAppsCategories();
@@ -159,6 +183,13 @@ class AppsService extends ChangeNotifier
 
     final List<String> uninstalledApplications = [];
     for (App app in appsRemovedFromSystem) {
+      // Защита от race на холодном старте: системный запрос мог прийти
+      // неполным. Удаляем из БД только те пакеты, которых в системе
+      // действительно нет (повторная проверка через PackageManager).
+      final stillExists = await _fLauncherChannel.applicationExists(app.packageName);
+      if (stillExists) {
+        continue;
+      }
       String packageName = app.packageName;
 
       // TODO: Is this really necessary? Can't we get this information from the getApplications method?
@@ -202,7 +233,7 @@ class AppsService extends ChangeNotifier
         }
       }
 
-      if (appsCategories.isNotEmpty && !application.hidden) {
+      if (appsCategories.isNotEmpty && !application.hidden && application.packageName != _ownPackageName) {
         Iterable<AppCategory> currentApplicationCategories = appsCategories
             .where((appCategory) => appCategory.appPackageName == application.packageName);
 

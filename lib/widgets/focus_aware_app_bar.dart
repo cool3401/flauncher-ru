@@ -46,6 +46,9 @@ class _FocusAwareAppBarState extends State<FocusAwareAppBar>
         return widget!;
       },
       child: AppBar(
+        // Дизайн-гейт: статус-бар в тёмном стиле карточек (как виджет погоды).
+        backgroundColor: Colors.black.withOpacity(0.62),
+        elevation: 0,
         actions: [
           IconButton(
             padding: const EdgeInsets.all(2),

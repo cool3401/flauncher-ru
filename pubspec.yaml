@@ -1,7 +1,7 @@
 name: flauncher
 description: Flutter-based Android TV launcher.
 
-version: 2024.11.001+17
+version: 2026.12.003+22
 
 environment:
   sdk: ">=3.4.3"
@@ -12,6 +12,9 @@ dependencies:
     sdk: flutter
 
   image_picker: ^1.0.7
+  video_player: ^2.9.1
+  http: ^1.2.0
+  open_filex: ^4.4.0
   intl: any
   drift: ^2.14.1
   drift_local_storage_inspector: ^0.7.0
@@ -46,3 +49,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/
+    - assets/wallpapers/

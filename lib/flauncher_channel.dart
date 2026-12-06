@@ -55,6 +55,19 @@ class FLauncherChannel {
 
   Future<bool> isDefaultLauncher() async => await _methodChannel.invokeMethod('isDefaultLauncher');
 
+  /// Счётчик загрузок системы (Settings.Global.BOOT_COUNT). Меняется только
+  /// при включении телевизора — по нему splash показывается раз за загрузку.
+  Future<int> getBootCount() async => await _methodChannel.invokeMethod('getBootCount');
+
+  /// Свободное и общее место во внутреннем хранилище (в байтах).
+  Future<Map<String, num>> getStorageInfo() async {
+    final raw = await _methodChannel.invokeMapMethod<String, Object>('getStorageInfo');
+    return {
+      'total': (raw?['total'] as num?) ?? 0,
+      'free': (raw?['free'] as num?) ?? 0,
+    };
+  }
+
   Future<bool> checkForGetContentAvailability() async =>
       await _methodChannel.invokeMethod("checkForGetContentAvailability");
 

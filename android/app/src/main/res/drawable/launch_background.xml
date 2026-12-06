@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Системный splash — сплошной тёмный, БЕЗ логотипа. Он показывается при
+     каждом пересоздании процесса (в том числе при возврате из приложений),
+     поэтому брендовый логотип рисует сам Flutter — и только при загрузке ТВ
+     (см. splash_gate.dart: сравнение Settings.Global.BOOT_COUNT). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/launchBackground"/>
+</layer-list>

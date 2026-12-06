@@ -33,8 +33,41 @@ class WallpaperPanelPage extends StatelessWidget {
         children: [
           Text(localizations.wallpaper, style: Theme.of(context).textTheme.titleLarge),
           Divider(),
+          Selector<WallpaperService, int?>(
+            selector: (_, service) => service.darkMode,
+            builder: (context, mode, _) => Column(
+              children: [
+                // Карусель: следующая картинка при каждой загрузке ТВ и каждые 6 часов.
+                TextButton(
+                  autofocus: true,
+                  child: Row(
+                    children: [
+                      Icon(Icons.shuffle),
+                      Container(width: 8),
+                      Text("Тёмные обои — карусель", style: Theme.of(context).textTheme.bodyMedium),
+                      Container(width: 16),
+                      if (mode == WallpaperService.carouselMode)
+                        Icon(Icons.check, color: Colors.lightGreen),
+                    ],
+                  ),
+                  onPressed: () => context.read<WallpaperService>().setDarkMode(WallpaperService.carouselMode),
+                ),
+                // Галерея набора: выбрать конкретную картинку.
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                  child: Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      for (var i = 0; i < WallpaperService.darkPack.length; i++)
+                        _WallpaperThumb(index: i, selected: mode == i),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
           TextButton(
-            autofocus: true,
             child: Row(
               children: [
                 Icon(Icons.gradient),
@@ -73,5 +106,41 @@ class WallpaperPanelPage extends StatelessWidget {
           ),
         ],
       );
+  }
+}
+
+/// Превью обоев из встроенного набора. Выбранная — с белой рамкой.
+class _WallpaperThumb extends StatelessWidget {
+  final int index;
+  final bool selected;
+
+  const _WallpaperThumb({required this.index, required this.selected});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () => context.read<WallpaperService>().setDarkMode(index),
+      borderRadius: BorderRadius.circular(8),
+      focusColor: Colors.transparent,
+      hoverColor: Colors.transparent,
+      child: Container(
+        width: 128,
+        height: 72,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: selected ? Colors.white : Colors.white24,
+            width: selected ? 3 : 1,
+          ),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: Image.asset(
+            WallpaperService.darkPack[index],
+            fit: BoxFit.cover,
+          ),
+        ),
+      ),
+    );
   }
 }

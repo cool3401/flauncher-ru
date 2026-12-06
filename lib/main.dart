@@ -19,6 +19,7 @@
 import 'dart:async';
 
 import 'package:flauncher/database.dart';
+import 'package:flauncher/providers/iptv_service.dart';
 import 'package:flauncher/flauncher_channel.dart';
 import 'package:flauncher/providers/apps_service.dart';
 import 'package:flauncher/providers/launcher_state.dart';
@@ -39,6 +40,8 @@ Future<void> main() async {
   unawaited(countLaunch());
 
   final sharedPreferences = await SharedPreferences.getInstance();
+  IptvService.init(sharedPreferences);
+  unawaited(IptvService.instance.load());
   final fLauncherChannel = FLauncherChannel();
   final fLauncherDatabase = FLauncherDatabase(connect());
 

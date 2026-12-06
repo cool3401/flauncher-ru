@@ -22,6 +22,12 @@ import 'package:flauncher/providers/apps_service.dart';
 import 'package:flauncher/providers/launcher_state.dart';
 import 'package:flauncher/providers/wallpaper_service.dart';
 import 'package:flauncher/widgets/apps_grid.dart';
+import 'package:flauncher/widgets/cameras_screen.dart';
+import 'package:flauncher/widgets/iptv_screen.dart';
+import 'package:flauncher/widgets/optimizer_screen.dart';
+import 'package:flauncher/widgets/weather_card.dart';
+import 'package:flauncher/widgets/pro_screen.dart';
+import 'package:flauncher/widgets/recommended_screen.dart';
 import 'package:flauncher/widgets/category_row.dart';
 import 'package:flauncher/widgets/launcher_alternative_view.dart';
 import 'package:flauncher/widgets/focus_aware_app_bar.dart';
@@ -55,21 +61,82 @@ class FLauncher extends StatelessWidget {
             appBar: FocusAwareAppBar(),
             body: Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-              child: Consumer<AppsService>(
-                builder: (context, appsService, _) {
-                  if (appsService.initialized) {
-                    return SingleChildScrollView(child: _sections(appsService.launcherSections));
-                  }
-                  else {
-                    return _emptyState(context);
-                  }
-                }
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _iptvRow(context),
+                  Expanded(
+                    child: Consumer<AppsService>(
+                      builder: (context, appsService, _) {
+                        if (appsService.initialized) {
+                          return SingleChildScrollView(child: _sections(appsService.launcherSections));
+                        }
+                        else {
+                          return _emptyState(context);
+                        }
+                      }
+                    )
+                  ),
+                ],
               )
             )
           )
         )
       ]
     )
+  );
+
+  Widget _iptvRow(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Row(
+      children: [
+        const WeatherCard(),
+        const Spacer(),
+        _shortcutCard(
+          context: context,
+          icon: Icons.cleaning_services,
+          title: 'Оптимизация',
+          subtitle: 'Место и приложения',
+          screen: const OptimizerScreen(),
+        ),
+        const SizedBox(width: 16),
+        _shortcutCard(
+          context: context,
+          icon: Icons.videocam_outlined,
+          title: 'Камеры',
+          subtitle: 'Видеонаблюдение RTSP',
+          screen: const CamerasScreen(),
+        ),
+        const SizedBox(width: 16),
+        _shortcutCard(
+          context: context,
+          icon: Icons.workspace_premium,
+          title: 'Дома TV Pro',
+          subtitle: 'Больше возможностей',
+          screen: const ProScreen(),
+        ),
+      ],
+    ),
+  );
+
+  Widget _shortcutCard({
+    required BuildContext context,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required Widget screen,
+  }) => SizedBox(
+    // Три карточки + погода должны влезать в 960dp (1920px, density 2.0).
+    width: 220,
+    child: Directionality(
+      textDirection: TextDirection.ltr,
+      child: _ShortcutCardBody(
+        icon: icon,
+        title: title,
+        subtitle: subtitle,
+        screen: screen,
+      ),
+    ),
   );
 
   Widget _sections(List<LauncherSection> sections) => Column(
@@ -105,14 +172,38 @@ class FLauncher extends StatelessWidget {
   );
 
   Widget _wallpaper(BuildContext context, WallpaperService wallpaperService) {
+    // Тёмный скрим сверху и снизу — контент читается на любом фоне.
+    final scrim = DecoratedBox(
+      key: const Key("backgroundScrim"),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          stops: const [0.0, 0.18, 0.55, 0.85, 1.0],
+          colors: [
+            Colors.black.withOpacity(0.55),
+            Colors.black.withOpacity(0.18),
+            Colors.black.withOpacity(0.10),
+            Colors.black.withOpacity(0.30),
+            Colors.black.withOpacity(0.55),
+          ],
+        ),
+      ),
+    );
     if (wallpaperService.wallpaper != null) {
       final physicalSize = MediaQuery.sizeOf(context);
-      return Image(
-        image: wallpaperService.wallpaper!,
-        key: const Key("background"),
-        fit: BoxFit.cover,
-        height: physicalSize.height,
-        width: physicalSize.width
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          Image(
+            image: wallpaperService.wallpaper!,
+            key: const Key("background"),
+            fit: BoxFit.cover,
+            height: physicalSize.height,
+            width: physicalSize.width
+          ),
+          scrim
+        ],
       );
     }
     else {
@@ -131,6 +222,75 @@ class FLauncher extends StatelessWidget {
           const SizedBox(height: 16),
           Text(localizations.loading, style: Theme.of(context).textTheme.titleLarge),
         ],
+      ),
+    );
+  }
+}
+
+/// Тело карточки-ярлыка (Оптимизация / Камеры / Pro). Фокус держит сам
+/// InkWell — иначе клавиша ОК на пульте не активирует карточку.
+class _ShortcutCardBody extends StatefulWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Widget screen;
+
+  const _ShortcutCardBody({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.screen,
+  });
+
+  @override
+  State<_ShortcutCardBody> createState() => _ShortcutCardBodyState();
+}
+
+class _ShortcutCardBodyState extends State<_ShortcutCardBody> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      autofocus: false,
+      onTap: () {
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => widget.screen)
+        );
+      },
+      // Дизайн-гейт: выбор показывается только рамкой, цвет не меняется.
+      focusColor: Colors.transparent,
+      hoverColor: Colors.transparent,
+      onFocusChange: (f) => setState(() => _focused = f),
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
+        decoration: BoxDecoration(
+          color: Colors.black.withOpacity(0.62),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: _focused ? Colors.white : Colors.white24,
+            width: _focused ? 2.5 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(widget.icon, color: const Color(0xFFFFD54F), size: 34),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 4),
+                  Text(widget.subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

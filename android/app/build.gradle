@@ -46,7 +46,7 @@ secretProperties.setProperty("signing_key_alias", "${System.getenv('FLAUNCHER_SI
 
 android {
     defaultConfig {
-        applicationId "me.efesser.flauncher"
+        applicationId "ru.domatv.launcher"
         compileSdk 35
         minSdk 21
         targetSdk 35

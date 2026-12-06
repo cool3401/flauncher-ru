@@ -81,6 +81,8 @@ public class MainActivity extends FlutterActivity
                 case "checkForGetContentAvailability" -> result.success(checkForGetContentAvailability());
                 case "startAmbientMode" -> result.success(startAmbientMode());
                 case "getActiveNetworkInformation" -> result.success(getActiveNetworkInformation());
+                case "getBootCount" -> result.success(getBootCount());
+                case "getStorageInfo" -> result.success(getStorageInfo());
                 default -> throw new IllegalArgumentException();
             }
         });
@@ -341,6 +343,30 @@ public class MainActivity extends FlutterActivity
         }
 
         return false;
+    }
+
+    /**
+     * Счётчик загрузок системы. Меняется только при включении телевизора,
+     * поэтому по нему можно отличить загрузку ТВ от перезапуска процесса
+     * лаунчера (splash-логотип показывается только при загрузке).
+     */
+    private int getBootCount() {
+        try {
+            return Settings.Global.getInt(getContentResolver(), Settings.Global.BOOT_COUNT);
+        } catch (Exception ignored) {
+            return -1;
+        }
+    }
+
+    /**
+     * Свободное и общее место во внутреннем хранилище (для оптимизатора).
+     */
+    private Map<String, Object> getStorageInfo() {
+        java.io.File dataDir = getFilesDir();
+        Map<String, Object> info = new HashMap<>();
+        info.put("total", dataDir.getTotalSpace());
+        info.put("free", dataDir.getUsableSpace());
+        return info;
     }
 
     private boolean startAmbientMode()
