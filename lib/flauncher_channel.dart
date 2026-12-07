@@ -68,6 +68,16 @@ class FLauncherChannel {
     };
   }
 
+  /// Размер установки (APK) приложений по имени пакета, в байтах.
+  Future<Map<String, num>> getAppSizes(List<String> packageNames) async {
+    final raw = await _methodChannel
+        .invokeMapMethod<String, Object>('getAppSizes', {'packages': packageNames});
+    return {
+      for (final entry in (raw ?? const <String, Object>{}).entries)
+        entry.key: (entry.value as num?) ?? 0
+    };
+  }
+
   Future<bool> checkForGetContentAvailability() async =>
       await _methodChannel.invokeMethod("checkForGetContentAvailability");
 

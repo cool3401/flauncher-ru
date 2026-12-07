@@ -26,6 +26,7 @@ import 'package:flauncher/database.dart';
 import 'package:flauncher/flauncher_channel.dart';
 import 'package:flutter/foundation.dart' hide Category;
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tuple/tuple.dart';
 
 import '../models/app.dart';
@@ -41,6 +42,10 @@ class AppsService extends ChangeNotifier
   /// Пакет самого лаунчера — не показываем его карточку в сетке приложений.
   String? _ownPackageName;
 
+  /// Пакеты из последнего системного списка: на главный экран не ставим
+  /// приложения, которых в системе уже нет.
+  Set<String> _installedPackages = {};
+
   List<LauncherSection> _launcherSections = List.empty(growable: true);
   Map<String, App> _applications = Map();
   Map<int, Category> _categoriesById = Map();
@@ -48,6 +53,17 @@ class AppsService extends ChangeNotifier
   bool get initialized => _initialized;
 
   List<App> get applications => UnmodifiableListView(_applications.values.sortedBy((application) => application.name));
+
+  /// Приложения, которые могут стоять на главном экране: установлены,
+  /// не скрыты и не сам лаунчер.
+  List<App> get displayableApps => UnmodifiableListView(_applications.values
+      .where((application) =>
+          !application.hidden &&
+          application.packageName != _ownPackageName &&
+          _installedPackages.contains(application.packageName))
+      .toList());
+
+  bool isInstalled(String packageName) => _installedPackages.contains(packageName);
 
   List<LauncherSection> get launcherSections => List.unmodifiable(_launcherSections);
   List<Category> get categories => _categoriesById.values
@@ -68,29 +84,48 @@ class AppsService extends ChangeNotifier
       await _initDefaultCategories();
     }
     await _localizeDefaultCategories();
+    await _repairUncategorizedApps();
 
     _fLauncherChannel.addAppsChangedListener((event) async {
       switch (event["action"]) {
         case "PACKAGE_ADDED":
-        case "PACKAGE_CHANGED":
-          Map<dynamic, dynamic> applicationInfo = event['activityInfo'];
-          await _database.persistApps([_buildAppCompanion(applicationInfo)]);
+          {
+            Map<dynamic, dynamic> applicationInfo = event['activityInfo'];
+            await _database.persistApps([_buildAppCompanion(applicationInfo)]);
 
-          App application = App.fromSystem(applicationInfo);
-          _applications[application.packageName] = application;
-          break;
+            // Новая установка сразу попадает на главный экран.
+            final bool isNew = !_applications.containsKey(applicationInfo['packageName']);
+            App application = _mergeKnownState(App.fromSystem(applicationInfo));
+            _installedPackages.add(application.packageName);
+            _applications[application.packageName] = application;
+            if (isNew) {
+              await _autoAssign(application);
+            }
+            break;
+          }
+        case "PACKAGE_CHANGED":
+          {
+            Map<dynamic, dynamic> applicationInfo = event['activityInfo'];
+            await _database.persistApps([_buildAppCompanion(applicationInfo)]);
+
+            App application = _mergeKnownState(App.fromSystem(applicationInfo));
+            _applications[application.packageName] = application;
+            break;
+          }
         case "PACKAGES_AVAILABLE":
           List<dynamic> applicationsInfo = event["activitiesInfo"];
           await _database.persistApps((applicationsInfo).map(_buildAppCompanion));
 
           for (Map<dynamic, dynamic> applicationInfo in applicationsInfo) {
-            App application = App.fromSystem(applicationInfo);
+            App application = _mergeKnownState(App.fromSystem(applicationInfo));
+            _installedPackages.add(application.packageName);
             _applications[application.packageName] = application;
           }
           break;
         case "PACKAGE_REMOVED":
           String packageName = event['packageName'];
           await _database.deleteApps([packageName]);
+          _installedPackages.remove(packageName);
 
           App? application = _applications.remove(packageName);
 
@@ -126,20 +161,31 @@ class AppsService extends ChangeNotifier
       );
   }
 
+  /// Системное событие про уже известное приложение — это обновление:
+  /// сохраняем его скрытость и секции, а не подменяем «свежим» объектом.
+  App _mergeKnownState(App application) {
+    App? known = _applications[application.packageName];
+    if (known != null) {
+      application.hidden = known.hidden;
+      application.categoryOrders = known.categoryOrders;
+    }
+    return application;
+  }
+
   Future<void> _initDefaultCategories() {
     final tvApplications = _applications.values.where((application) => application.sideloaded == false);
     final nonTvApplications = _applications.values.where((application) => application.sideloaded == true);
 
     return _database.transaction(() async {
-      if (tvApplications.isNotEmpty) {
-        int categoryId = await addCategory("TV Applications",
-            type: CategoryType.grid, shouldNotifyListeners: false
-        );
+      // Главная секция создаётся всегда: на холодном старте системный список
+      // может прийти неполным, а без секций главный экран остаётся пустым.
+      int categoryId = await addCategory("TV Applications",
+          type: CategoryType.grid, shouldNotifyListeners: false
+      );
 
-        Category tvAppsCategory = _categoriesById[categoryId]!;
-        for (final app in tvApplications) {
-          await addToCategory(app, tvAppsCategory, shouldNotifyListeners: false);
-        }
+      Category tvAppsCategory = _categoriesById[categoryId]!;
+      for (final app in tvApplications) {
+        await addToCategory(app, tvAppsCategory, shouldNotifyListeners: false);
       }
       if (nonTvApplications.isNotEmpty) {
         int categoryId = await addCategory("Non-TV Applications",
@@ -178,6 +224,8 @@ class AppsService extends ChangeNotifier
     Map<String, Tuple2<Map, AppsCompanion>> appsFromSystemByPackageName = Map.fromEntries(appEntries);
 
     List<App> appsFromDatabase = await appsFromDatabaseFuture;
+    // Что было в базе до этого запуска: всё новое ниже попадает на главный экран.
+    final Set<String> previouslyKnown = appsFromDatabase.map((app) => app.packageName).toSet();
     final Iterable<App> appsRemovedFromSystem = appsFromDatabase
         .where((app) => !appsFromSystemByPackageName.containsKey(app.packageName));
 
@@ -215,6 +263,7 @@ class AppsService extends ChangeNotifier
 
     _categoriesById = Map.fromEntries(categories.map((category) => MapEntry(category.id, category)));
     _applications = Map.fromEntries(appsFromDatabase.map((application) => MapEntry(application.packageName, application)));
+    _installedPackages = appsFromSystemByPackageName.keys.toSet();
 
     _launcherSections.clear();
     _launcherSections.addAll(categories);
@@ -251,9 +300,71 @@ class AppsService extends ChangeNotifier
       sortCategory(category);
     }
 
+    // Приложения, которых до этого запуска не было в базе, сразу попадают на
+    // главный экран. На холодном старте системный список может прийти
+    // неполным — без этого такие приложения не видны, пока не добавишь вручную.
+    final Iterable<App> newApps = _orphanApps()
+        .where((application) => !previouslyKnown.contains(application.packageName));
+    for (final application in newApps) {
+      await _autoAssign(application);
+    }
+
     if (shouldNotifyListeners) {
       notifyListeners();
     }
+  }
+
+  /// Видимые приложения без секции — на главном экране их нет.
+  Iterable<App> _orphanApps() => _applications.values.where((application) =>
+      !application.hidden &&
+      application.packageName != _ownPackageName &&
+      application.categoryOrders.isEmpty &&
+      _installedPackages.contains(application.packageName));
+
+  /// Одноразовый ремонт (v23): после неполного списка на холодном старте
+  /// приложения оставались в базе без секции и не были видны на главном
+  /// экране. Раздаём такие по секциям один раз — явное «удалить из секции»
+  /// пользователя дальше уважаем.
+  Future<void> _repairUncategorizedApps() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    const String flagKey = 'uncategorized_apps_repair_done';
+    if (prefs.getBool(flagKey) ?? false) {
+      return;
+    }
+
+    for (final application in _orphanApps().toList()) {
+      await _autoAssign(application);
+    }
+    await prefs.setBool(flagKey, true);
+  }
+
+  /// Куда попадает приложение без секции: обычные — в первую секцию экрана,
+  /// sideloaded — в «Другие приложения», если такая есть.
+  Category? _autoTargetCategory(App application) {
+    final List<Category> onScreen = _launcherSections.whereType<Category>().toList();
+    if (onScreen.isEmpty) {
+      return null;
+    }
+
+    if (application.sideloaded) {
+      for (final Category category in _categoriesById.values) {
+        if (category.name == 'Другие приложения' || category.name == 'Non-TV Applications') {
+          return category;
+        }
+      }
+      return onScreen.length > 1 ? onScreen.last : onScreen.first;
+    }
+    return onScreen.first;
+  }
+
+  Future<void> _autoAssign(App application) async {
+    final Category? category = _autoTargetCategory(application);
+    if (category == null) {
+      return;
+    }
+
+    await addToCategory(application, category, shouldNotifyListeners: false);
+    sortCategory(category);
   }
 
   void sortCategory(Category category) {
@@ -377,7 +488,15 @@ class AppsService extends ChangeNotifier
 
     try {
       newCategoryId = await _database.transaction(() async {
-        int newCategoryId = await _database.insertCategory(CategoriesCompanion.insert(name: categoryName, order: 0));
+        // В базу пишем все параметры: раньше сохранялось только имя, и после
+        // перезапуска секция-сетка «Приложения» превращалась в ряд.
+        int newCategoryId = await _database.insertCategory(CategoriesCompanion.insert(
+            name: categoryName,
+            order: 0,
+            sort: Value(sort),
+            type: Value(type),
+            columnsCount: Value(columnsCount),
+            rowHeight: Value(rowHeight)));
         await _database.updateCategories(orderedCategories);
 
         return newCategoryId;

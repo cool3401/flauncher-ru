@@ -1,14 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flauncher/models/rtsp_camera.dart';
+import 'package:flauncher/widgets/camera_setup.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
 
-/// Раздел «Камеры» (Т-08): добавление RTSP-камер видеонаблюдения и живой
-/// просмотр. RTSP поддержан плеером (media3-exoplayer-rtsp).
-/// Типовой адрес камеры: rtsp://логин:пароль@ip-камеры:554/stream1
+/// Раздел «Камеры» (Т-08): IP-камеры и видеорегистраторы с RTSP-потоком и
+/// живой просмотр. Адрес собирает мастер «Добавить камеру» (camera_setup.dart),
+/// подсказка — экран «Как подключить?».
 class CamerasScreen extends StatefulWidget {
   const CamerasScreen({super.key});
 
@@ -16,20 +18,8 @@ class CamerasScreen extends StatefulWidget {
   State<CamerasScreen> createState() => _CamerasScreenState();
 }
 
-class _Camera {
-  final String name;
-  final String url;
-
-  const _Camera(this.name, this.url);
-
-  Map<String, dynamic> toJson() => {'name': name, 'url': url};
-
-  static _Camera fromJson(Map<String, dynamic> json) =>
-      _Camera(json['name'] as String? ?? 'Камера', json['url'] as String);
-}
-
 class _CamerasScreenState extends State<CamerasScreen> {
-  List<_Camera> _cameras = [];
+  List<RtspCamera> _cameras = [];
 
   @override
   void initState() {
@@ -43,7 +33,7 @@ class _CamerasScreenState extends State<CamerasScreen> {
     if (raw != null) {
       try {
         final list = (jsonDecode(raw) as List)
-            .map((e) => _Camera.fromJson(e as Map<String, dynamic>))
+            .map((e) => RtspCamera.fromJson(e as Map<String, dynamic>))
             .toList();
         if (mounted) setState(() => _cameras = list);
         return;
@@ -59,69 +49,18 @@ class _CamerasScreenState extends State<CamerasScreen> {
   }
 
   Future<void> _addCamera() async {
-    final nameController = TextEditingController();
-    final urlController = TextEditingController(text: 'rtsp://');
-    final added = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Добавить камеру',
-            style: TextStyle(color: Colors.white)),
-        backgroundColor: const Color(0xFF0B2340),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameController,
-              autofocus: true,
-              style: const TextStyle(color: Colors.white),
-              decoration: const InputDecoration(
-                labelText: 'Название',
-                labelStyle: TextStyle(color: Colors.white70),
-                enabledBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: Colors.white24)),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: urlController,
-              keyboardType: TextInputType.url,
-              style: const TextStyle(color: Colors.white),
-              decoration: const InputDecoration(
-                labelText: 'RTSP-адрес камеры',
-                labelStyle: TextStyle(color: Colors.white70),
-                helperText:
-                    'rtsp://логин:пароль@ip-камеры:554/stream1 — есть у Hikvision, Dahua, TP-Link, Xiaomi',
-                helperStyle: TextStyle(color: Colors.white38, fontSize: 11),
-                enabledBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: Colors.white24)),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Отмена')),
-          TextButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Добавить')),
-        ],
-      ),
+    final camera = await Navigator.of(context).push<RtspCamera>(
+      MaterialPageRoute(builder: (_) => AddCameraScreen(number: _cameras.length + 1)),
     );
-    if (added == true) {
-      final url = urlController.text.trim();
-      if (url.startsWith('rtsp://') && url.length > 7) {
-        setState(() {
-          _cameras.add(_Camera(
-            nameController.text.trim().isEmpty
-                ? 'Камера ${_cameras.length + 1}'
-                : nameController.text.trim(),
-            url,
-          ));
-        });
-        await _save();
-      }
-    }
+    if (camera == null) return;
+    setState(() => _cameras.add(camera));
+    await _save();
+  }
+
+  void _openHelp() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const CameraHelpScreen()),
+    );
   }
 
   Future<void> _removeCamera(int index) async {
@@ -159,6 +98,12 @@ class _CamerasScreenState extends State<CamerasScreen> {
                           fontWeight: FontWeight.bold)),
                   const Spacer(),
                   TextButton.icon(
+                    onPressed: _openHelp,
+                    icon: const Icon(Icons.help_outline, color: Colors.white),
+                    label: const Text('Как подключить?',
+                        style: TextStyle(color: Colors.white)),
+                  ),
+                  TextButton.icon(
                     onPressed: _addCamera,
                     icon: const Icon(Icons.add, color: Colors.white),
                     label: const Text('Добавить',
@@ -170,9 +115,8 @@ class _CamerasScreenState extends State<CamerasScreen> {
             const Padding(
               padding: EdgeInsets.fromLTRB(24, 4, 24, 12),
               child: Text(
-                'Подключаются по RTSP-адресу — он есть у большинства IP-камер '
-                '(Hikvision, Dahua, TP-Link, Xiaomi и др.). Адрес смотрите в '
-                'приложении/инструкции камеры.',
+                'IP-камеры и видеорегистраторы, которые отдают видео по RTSP. '
+                'Не знаете адрес камеры — нажмите «Как подключить?».',
                 style: TextStyle(color: Colors.white54, fontSize: 13),
               ),
             ),
@@ -193,6 +137,12 @@ class _CamerasScreenState extends State<CamerasScreen> {
                             icon: const Icon(Icons.add),
                             label: const Text('Добавить камеру'),
                           ),
+                          const SizedBox(height: 10),
+                          OutlinedButton.icon(
+                            onPressed: _openHelp,
+                            icon: const Icon(Icons.help_outline),
+                            label: const Text('Как подключить камеру?'),
+                          ),
                         ],
                       ),
                     )
@@ -203,7 +153,15 @@ class _CamerasScreenState extends State<CamerasScreen> {
                         final camera = _cameras[index];
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 12),
-                          child: Card(
+                          child: Focus(
+                            // Список строит строки лениво: без прокрутки к
+                            // сфокусированной строке пульт не дойдёт до хвоста.
+                            canRequestFocus: false,
+                            skipTraversal: true,
+                            onFocusChange: (focused) {
+                              if (focused) _reveal(context);
+                            },
+                            child: Card(
                             color: Colors.black.withOpacity(0.45),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12),
@@ -217,7 +175,7 @@ class _CamerasScreenState extends State<CamerasScreen> {
                                   style: const TextStyle(
                                       color: Colors.white, fontSize: 18)),
                               subtitle: Text(
-                                camera.url,
+                                camera.maskedUrl,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -231,6 +189,7 @@ class _CamerasScreenState extends State<CamerasScreen> {
                               onTap: () => _openCamera(index),
                             ),
                           ),
+                          ),
                         );
                       },
                     ),
@@ -240,11 +199,16 @@ class _CamerasScreenState extends State<CamerasScreen> {
       ),
     );
   }
+
+  void _reveal(BuildContext context) {
+    Scrollable.ensureVisible(context,
+        alignment: 0.5, curve: Curves.easeInOut, duration: const Duration(milliseconds: 100));
+  }
 }
 
 /// Полноэкранный просмотр камеры. Клавиша «Назад» — выход.
 class CameraPlayerScreen extends StatefulWidget {
-  final _Camera camera;
+  final RtspCamera camera;
 
   const CameraPlayerScreen({super.key, required this.camera});
 

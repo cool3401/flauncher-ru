@@ -84,7 +84,7 @@
     "showCategoryTitles": "Show category titles",
     "sort": "Sort",
     "systemSettings": "System settings",
-    "textAboutDialog": "Doma TV is an open-source launcher for Android TV, based on FLauncher (GPL-3.0).\nSource code: {repoUrl}.\n\nLogo by Katie (@fureturoe), design by @FXCostanzo.",
+    "textAboutDialog": "Doma TV is a commercial launcher for Android TV: IPTV channels, TV guide and cameras. Some features are available with the Doma TV Pro subscription.\nBuilt on the open-source FLauncher project and distributed under the GPL-3.0 license. Source code: {repoUrl}.\n\nLogo by Katie (@fureturoe), design by @FXCostanzo.",
     "@textAboutDialog": {
         "placeholders": {
             "repoUrl": {

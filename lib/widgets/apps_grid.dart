@@ -20,6 +20,8 @@ import 'dart:math';
 
 import 'package:flauncher/providers/apps_service.dart';
 import 'package:flauncher/widgets/app_card.dart';
+import 'package:flauncher/widgets/store_card.dart';
+import 'package:flauncher/widgets/tile_card.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -30,61 +32,25 @@ import 'category_container_common.dart';
 import 'iptv_screen.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 
-/// Виртуальная карточка «ТВ Каналы» в сетке приложений.
-/// Тёмная непрозрачная — читается на любом фоне.
-/// Фокус держит сам InkWell (autofocus + onFocusChange): внешний Focus
-/// перехватывал первичный фокус, и клавиша ОК на пульте не активировала
-/// карточку.
-class TvChannelsCard extends StatefulWidget {
+/// Виртуальная карточка «ТВ Каналы». Ставится первой в секции приложений
+/// (ряд или сетка).
+class TvChannelsCard extends StatelessWidget {
   final bool autofocus;
 
   const TvChannelsCard({super.key, required this.autofocus});
 
   @override
-  State<TvChannelsCard> createState() => _TvChannelsCardState();
-}
-
-class _TvChannelsCardState extends State<TvChannelsCard> {
-  bool _focused = false;
-
-  @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context)!;
-    return InkWell(
-      autofocus: widget.autofocus,
+    return TileCard(
+      autofocus: autofocus,
+      icon: Icons.live_tv,
+      iconColor: const Color(0xFF7FC4FF),
+      title: loc.tvChannels,
+      shortTitle: loc.tvChannels,
+      subtitle: loc.freeIptv,
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => const IptvScreen()),
-      ),
-      // Дизайн-гейт: выбор показывается только рамкой, цвет не меняется.
-      focusColor: Colors.transparent,
-      hoverColor: Colors.transparent,
-      onFocusChange: (f) => setState(() => _focused = f),
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.black.withOpacity(0.62),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: _focused ? Colors.white : Colors.white24,
-            width: _focused ? 2.5 : 1,
-          ),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.live_tv, color: Color(0xFF7FC4FF), size: 44),
-            const SizedBox(height: 10),
-            Text(loc.tvChannels,
-                style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold)),
-            const SizedBox(height: 4),
-            Text(loc.freeIptv,
-                style: TextStyle(
-                    color: Colors.white.withOpacity(0.65), fontSize: 12)),
-          ],
-        ),
       ),
     );
   }
@@ -95,40 +61,64 @@ class AppsGrid extends StatelessWidget
   final Category category;
   final List<App> applications;
 
+  /// Первая ячейка — карточка «ТВ Каналы» (только у первой секции экрана).
+  final bool showTvChannels;
+
+  /// Последняя ячейка — карточка «Магазин приложений» (только у первой
+  /// секции экрана).
+  final bool showStore;
+
   AppsGrid({
     Key? key,
     required this.category,
     required this.applications,
+    this.showTvChannels = false,
+    this.showStore = false,
   }) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
     Widget categoryContent;
-    if (applications.isEmpty) {
+    final bool empty = applications.isEmpty;
+    if (empty && !showTvChannels) {
       categoryContent = categoryContainerEmptyState(context);
     }
     else {
+      // В первой секции служебные карточки видны всегда: каналы — первыми,
+      // магазин — последним. Когда приложений нет, между ними встаёт
+      // подсказка про пустую категорию.
+      final int appOffset = showTvChannels ? 1 : 0;
+      final int tailOffset = showStore ? 1 : 0;
+      final bool showEmptyHint = empty && showTvChannels;
       categoryContent = GridView.custom(
         primary: false,
         shrinkWrap: true,
         gridDelegate: _buildSliverGridDelegate(),
         padding: EdgeInsets.all(16),
         childrenDelegate: SliverChildBuilderDelegate(
-          childCount: applications.length + 1,
+          childCount: applications.length + appOffset + tailOffset + (showEmptyHint ? 1 : 0),
           findChildIndexCallback: _findChildIndex,
           (context, index) {
-            if (index == 0) {
-              return TvChannelsCard(autofocus: true);
+            if (showTvChannels && index == 0) {
+              return const TvChannelsCard(autofocus: true);
             }
-            final appIndex = index - 1;
-            return AppCard(
+            final int tailIndex = index - appOffset - applications.length;
+            if (tailIndex < 0) {
+              final appIndex = index - appOffset;
+              return AppCard(
                 key: Key(applications[appIndex].packageName),
                 category: category,
                 application: applications[appIndex],
-                autofocus: false,
+                // Первичный фокус — у «ТВ Каналов», когда они есть.
+                autofocus: appIndex == 0 && !showTvChannels,
                 onMove: (direction) => _onMove(context, direction, appIndex),
                 onMoveEnd: () => _saveOrder(context)
-            );
+              );
+            }
+            if (showEmptyHint && tailIndex == 0) {
+              return categoryEmptyHintCard(context);
+            }
+            return const StoreCard();
           }
         )
       );
@@ -160,8 +150,13 @@ class AppsGrid extends StatelessWidget
     );
   }
 
-  int _findChildIndex(Key key) =>
-      applications.indexWhere((app) => app.packageName == (key as ValueKey<String>).value);
+  int? _findChildIndex(Key key) {
+    final int appIndex = applications.indexWhere((app) => app.packageName == (key as ValueKey<String>).value);
+    if (appIndex < 0) {
+      return null;
+    }
+    return appIndex + (showTvChannels ? 1 : 0);
+  }
 
   void _onMove(BuildContext context, AxisDirection direction, int index) {
     final currentRow = (index / category.columnsCount).floor();

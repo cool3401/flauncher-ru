@@ -18,7 +18,9 @@
 
 import 'package:flauncher/providers/apps_service.dart';
 import 'package:flauncher/widgets/app_card.dart';
+import 'package:flauncher/widgets/apps_grid.dart';
 import 'package:flauncher/widgets/category_container_common.dart';
+import 'package:flauncher/widgets/store_card.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -31,38 +33,91 @@ class CategoryRow extends StatelessWidget
   final Category category;
   final List<App> applications;
 
+  /// Первая карточка — «ТВ Каналы» (только у первой секции экрана): секция
+  /// может быть рядом, а не сеткой, и каналы не должны от этого пропадать.
+  final bool showTvChannels;
+
+  /// Последняя карточка — «Магазин приложений» (только у первой секции).
+  final bool showStore;
+
+  /// Заголовок секции; выключен у служебного ряда, который остаётся, когда
+  /// пользователь удалил все секции.
+  final bool showTitle;
+
   CategoryRow({
     Key? key,
     required this.category,
     required this.applications,
+    this.showTvChannels = false,
+    this.showStore = false,
+    this.showTitle = true,
   }) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
     Widget categoryContent;
-    if (applications.isEmpty) {
+    final bool empty = applications.isEmpty;
+    if (empty && !showTvChannels) {
       categoryContent = categoryContainerEmptyState(context);
     }
     else {
+      // В первой секции служебные карточки видны всегда: каналы — первыми,
+      // магазин — последним. Когда приложений нет, между ними встаёт
+      // подсказка про пустую категорию.
+      final int appOffset = showTvChannels ? 1 : 0;
+      final int tailOffset = showStore ? 1 : 0;
+      final bool showEmptyHint = empty && showTvChannels;
       categoryContent = SizedBox(
         height: category.rowHeight.toDouble(),
         child: ListView.custom(
           padding: const EdgeInsets.all(8),
           scrollDirection: Axis.horizontal,
           childrenDelegate: SliverChildBuilderDelegate(
-            childCount: applications.length,
+            childCount: applications.length + appOffset + tailOffset + (showEmptyHint ? 1 : 0),
             findChildIndexCallback: _findChildIndex,
-            (context, index) => Padding(
-                key: Key(applications[index].packageName),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: AppCard(
-                  category: category,
-                  application: applications[index],
-                  autofocus: index == 0,
-                  onMove: (direction) => _onMove(context, direction, index),
-                  onMoveEnd: () => _onMoveEnd(context)
-                )
-            )
+            (context, index) {
+              if (showTvChannels && index == 0) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 8),
+                  child: AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: TvChannelsCard(autofocus: true),
+                  ),
+                );
+              }
+              final int tailIndex = index - appOffset - applications.length;
+              if (tailIndex < 0) {
+                final appIndex = index - appOffset;
+                return Padding(
+                  key: Key(applications[appIndex].packageName),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: AppCard(
+                    category: category,
+                    application: applications[appIndex],
+                    // Первичный фокус — у «ТВ Каналов», когда они есть.
+                    autofocus: appIndex == 0 && !showTvChannels,
+                    onMove: (direction) => _onMove(context, direction, appIndex),
+                    onMoveEnd: () => _onMoveEnd(context)
+                  )
+                );
+              }
+              if (showEmptyHint && tailIndex == 0) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: categoryEmptyHintCard(context),
+                  ),
+                );
+              }
+              return const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 8),
+                child: AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: StoreCard(),
+                ),
+              );
+            }
           )
         )
       );
@@ -71,31 +126,37 @@ class CategoryRow extends StatelessWidget
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Selector<SettingsService, bool>(
-          selector: (context, service) => service.showCategoryTitles,
-          builder: (context, showCategoriesTitle, _) {
-            if (showCategoriesTitle) {
-              return Padding(
-                padding: const EdgeInsets.only(left: 16, bottom: 8),
-                child: Text(category.name,
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleLarge!
-                      .copyWith(shadows: [const Shadow(color: Colors.black54, offset: Offset(1, 1), blurRadius: 8)])
-                ),
-              );
-            }
+        if (showTitle)
+          Selector<SettingsService, bool>(
+            selector: (context, service) => service.showCategoryTitles,
+            builder: (context, showCategoriesTitle, _) {
+              if (showCategoriesTitle) {
+                return Padding(
+                  padding: const EdgeInsets.only(left: 16, bottom: 8),
+                  child: Text(category.name,
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleLarge!
+                        .copyWith(shadows: [const Shadow(color: Colors.black54, offset: Offset(1, 1), blurRadius: 8)])
+                  ),
+                );
+              }
 
-            return SizedBox.shrink();
-          }
-        ),
+              return SizedBox.shrink();
+            }
+          ),
         categoryContent
       ],
     );
   }
 
-  int _findChildIndex(Key key) =>
-      applications.indexWhere((app) => app.packageName == (key as ValueKey<String>).value);
+  int? _findChildIndex(Key key) {
+    final int appIndex = applications.indexWhere((app) => app.packageName == (key as ValueKey<String>).value);
+    if (appIndex < 0) {
+      return null;
+    }
+    return appIndex + (showTvChannels ? 1 : 0);
+  }
 
   void _onMove(BuildContext context, AxisDirection direction, int index) {
     int newIndex = 0;

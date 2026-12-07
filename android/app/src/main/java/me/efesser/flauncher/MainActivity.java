@@ -83,6 +83,7 @@ public class MainActivity extends FlutterActivity
                 case "getActiveNetworkInformation" -> result.success(getActiveNetworkInformation());
                 case "getBootCount" -> result.success(getBootCount());
                 case "getStorageInfo" -> result.success(getStorageInfo());
+                case "getAppSizes" -> result.success(getAppSizes(call.arguments()));
                 default -> throw new IllegalArgumentException();
             }
         });
@@ -367,6 +368,33 @@ public class MainActivity extends FlutterActivity
         info.put("total", dataDir.getTotalSpace());
         info.put("free", dataDir.getUsableSpace());
         return info;
+    }
+
+    // Размер установки (APK) каждого пакета. Файлы APK доступны на чтение
+    // любому приложению, а данные и кэш чужих приложений без root закрыты.
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> getAppSizes(Object arguments) {
+        List<String> packageNames = (List<String>) ((Map<String, Object>) arguments).get("packages");
+        PackageManager packageManager = getPackageManager();
+        Map<String, Object> sizes = new HashMap<>();
+
+        for (String packageName : packageNames) {
+            long size = 0;
+            try {
+                ApplicationInfo info = packageManager.getApplicationInfo(packageName, 0);
+                if (info.sourceDir != null) {
+                    size += new java.io.File(info.sourceDir).length();
+                }
+                if (info.splitSourceDirs != null) {
+                    for (String split : info.splitSourceDirs) {
+                        size += new java.io.File(split).length();
+                    }
+                }
+            } catch (PackageManager.NameNotFoundException ignored) { }
+
+            sizes.put(packageName, size);
+        }
+        return sizes;
     }
 
     private boolean startAmbientMode()

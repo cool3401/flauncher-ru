@@ -23,11 +23,9 @@ import 'package:flauncher/providers/launcher_state.dart';
 import 'package:flauncher/providers/wallpaper_service.dart';
 import 'package:flauncher/widgets/apps_grid.dart';
 import 'package:flauncher/widgets/cameras_screen.dart';
-import 'package:flauncher/widgets/iptv_screen.dart';
 import 'package:flauncher/widgets/optimizer_screen.dart';
 import 'package:flauncher/widgets/weather_card.dart';
 import 'package:flauncher/widgets/pro_screen.dart';
-import 'package:flauncher/widgets/recommended_screen.dart';
 import 'package:flauncher/widgets/category_row.dart';
 import 'package:flauncher/widgets/launcher_alternative_view.dart';
 import 'package:flauncher/widgets/focus_aware_app_bar.dart';
@@ -139,37 +137,69 @@ class FLauncher extends StatelessWidget {
     ),
   );
 
-  Widget _sections(List<LauncherSection> sections) => Column(
-    children: sections.map((section) {
-      final Key sectionKey = Key(section.id.toString());
-      final Widget categoryWidget;
-
-      if (section is LauncherSpacer) {
-        return SizedBox(key: sectionKey, height: section.height.toDouble());
+  /// Карточки «ТВ Каналы» и «Магазин приложений» живут в первой
+  /// секции-категории (ряд или сетка): каналы — первой, магазин — последним.
+  /// Если пользователь удалил все секции — показываем их отдельным рядом:
+  /// каналы не могут пропасть с главного экрана.
+  Widget _sections(List<LauncherSection> sections) {
+    Category? firstCategory;
+    for (final section in sections) {
+      if (section is Category) {
+        firstCategory = section;
+        break;
       }
+    }
 
-      Category category = section as Category;
-      switch (category.type) {
-        case CategoryType.row:
-          categoryWidget = CategoryRow(
-              key: sectionKey,
-              category: category,
-              applications: category.applications
-          );
-        case CategoryType.grid:
-          categoryWidget = AppsGrid(
-              key: sectionKey,
-              category: category,
-              applications: category.applications
-          );
-      }
-
+    if (firstCategory == null) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
-        child: categoryWidget
+        child: CategoryRow(
+          category: Category(name: ''),
+          applications: const [],
+          showTvChannels: true,
+          showStore: true,
+          showTitle: false,
+        ),
       );
-    }).toList(),
-  );
+    }
+
+    return Column(
+      children: sections.map((section) {
+        final Key sectionKey = Key(section.id.toString());
+        final Widget categoryWidget;
+
+        if (section is LauncherSpacer) {
+          return SizedBox(key: sectionKey, height: section.height.toDouble());
+        }
+
+        Category category = section as Category;
+        final bool isFirstCategory = identical(category, firstCategory);
+        switch (category.type) {
+          case CategoryType.row:
+            categoryWidget = CategoryRow(
+                key: sectionKey,
+                category: category,
+                applications: category.applications,
+                showTvChannels: isFirstCategory,
+                showStore: isFirstCategory
+            );
+          case CategoryType.grid:
+            categoryWidget = AppsGrid(
+                key: sectionKey,
+                category: category,
+                applications: category.applications,
+                showTvChannels: isFirstCategory,
+                showStore: isFirstCategory
+            );
+        }
+
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: categoryWidget
+        );
+      }).toList(),
+    );
+  }
 
   Widget _wallpaper(BuildContext context, WallpaperService wallpaperService) {
     // Тёмный скрим сверху и снизу — контент читается на любом фоне.

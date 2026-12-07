@@ -239,18 +239,15 @@ class _AppCardState extends State<AppCard> with SingleTickerProviderStateMixin {
           );
         }
         else {
-          return const Padding(
-            padding: EdgeInsets.all(8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                CircularProgressIndicator(),
-                SizedBox(height: 0, width: 16),
-                Text("Loading")
-              ],
-            ),
-          );
-        }
+            // Заглушка на время загрузки баннера. Раньше это был Row из
+            // индикатора и английской надписи «Loading» — в узких ячейках
+            // сетки он переполнялся.
+            return Container(
+              color: Colors.black.withOpacity(0.45),
+              alignment: Alignment.center,
+              child: const CircularProgressIndicator(color: Colors.white54),
+            );
+          }
       }
     );
   }

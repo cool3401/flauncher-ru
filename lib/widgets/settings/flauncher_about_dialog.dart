@@ -36,7 +36,9 @@ class FLauncherAboutDialog extends StatelessWidget {
       applicationName: packageInfo.appName,
       applicationVersion: "${packageInfo.version} (${packageInfo.buildNumber})",
       applicationIcon: Image.asset("assets/logo.png", height: 72),
-      applicationLegalese: "© 2024 Oscar Rojas",
+      // Дома TV — коммерческий продукт, распространяется по GPL-3.0 как
+      // производная работа FLauncher: авторы исходного проекта указаны здесь.
+      applicationLegalese: "Дома TV © 2026 Кузьмин В. В.\nFLauncher © 2024 Oscar Rojas",
       children: [
         SizedBox(height: 24),
         Text(localizations.textAboutDialog("https://github.com/cool3401/flauncher-ru"))
